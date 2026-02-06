@@ -6,10 +6,11 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 plugins {
     kotlin("jvm") version "2.3.10"
     `java-gradle-plugin`
+    `maven-publish`
 }
 
 group = "io.github.gradle.provide.dependency.sources"
-version = "0.1.0"
+version = providers.gradleProperty("version").orElse("0.1.0").get()
 
 repositories {
     mavenCentral()
@@ -82,4 +83,21 @@ val functionalTest = tasks.register<Test>("functionalTest") {
 
 tasks.named("check") {
     dependsOn(functionalTest)
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/shalupov/provide-dependency-sources-gradle-plugin")
+            credentials {
+                username = providers.gradleProperty("gpr.user")
+                    .orElse(providers.environmentVariable("GITHUB_ACTOR"))
+                    .orNull
+                password = providers.gradleProperty("gpr.key")
+                    .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+                    .orNull
+            }
+        }
+    }
 }

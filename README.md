@@ -1,5 +1,8 @@
 # gradle-provide-dependency-sources
 
+[![CI](https://github.com/shalupov/provide-dependency-sources-gradle-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/shalupov/provide-dependency-sources-gradle-plugin/actions/workflows/ci.yml)
+[![Published Version](https://img.shields.io/github/v/release/shalupov/provide-dependency-sources-gradle-plugin?display_name=tag&label=published%20version)](https://github.com/shalupov/provide-dependency-sources-gradle-plugin/releases)
+
 Gradle plugins that mirror resolved library/plugin source code into `.library.sources` for local tooling and AI coding agents.
 
 ## Features
@@ -26,6 +29,43 @@ plugins {
 ```
 
 The settings plugin auto-applies `io.github.gradle-provide-dependency-sources` to all projects.
+
+## Consume Published Plugin from GitHub Packages
+Use GitHub Packages in `settings.gradle.kts` plugin management:
+
+```kotlin
+pluginManagement {
+    repositories {
+        maven {
+            url = uri("https://maven.pkg.github.com/shalupov/provide-dependency-sources-gradle-plugin")
+            credentials {
+                username = providers.gradleProperty("gpr.user")
+                    .orElse(providers.environmentVariable("GITHUB_USERNAME"))
+                    .orNull
+                password = providers.gradleProperty("gpr.key")
+                    .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+                    .orNull
+            }
+        }
+        gradlePluginPortal()
+    }
+}
+```
+
+Then apply the settings plugin with a published version:
+
+```kotlin
+plugins {
+    id("io.github.gradle-provide-dependency-sources.settings") version "1.0.N"
+}
+```
+
+For local consumption, use a GitHub token with `read:packages` scope.
+
+## Publishing
+- CI runs on every pull request and every push to `master`.
+- Publishing is manual via GitHub Actions `Publish` workflow ("Run workflow" button).
+- Published versions are auto-incremented from existing `v1.0.N` tags/releases.
 
 ## Default Behavior
 Running lifecycle tasks like `help`, `assemble`, `check`, or `build` triggers `syncLibrarySources`.
