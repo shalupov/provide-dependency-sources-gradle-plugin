@@ -36,22 +36,75 @@ Example output path for `org.apache.ant:ant:1.10.15`:
 .library.sources/org.apache.ant-ant-1.10.15
 ```
 
-## Configuration
+## Default Configuration
+These are defaults. You only need `librarySources { ... }` when overriding behavior.
+
+- `enabled=true`
+- `outputDir=${rootDir}/.library.sources`
+- `includeProjectDependencies=true`
+- `includeProjectPlugins=true`
+- `includeSettingsPlugins=true`
+- `lifecycleTaskNames=[help, assemble, check, build]`
+
+## Overriding Defaults
+Use the extension only for non-default values:
 
 ```kotlin
 librarySources {
-    enabled.set(true)
-    outputDir.set(layout.projectDirectory.dir(".library.sources"))
-    includeProjectDependencies.set(true)
-    includeProjectPlugins.set(true)
-    includeSettingsPlugins.set(true)
-    lifecycleTaskNames.set(setOf("help", "assemble", "check", "build"))
+    outputDir.set(layout.projectDirectory.dir(".dep-sources"))
+    includeSettingsPlugins.set(false)
+    lifecycleTaskNames.set(setOf("assemble", "check"))
 }
+```
+
+Set per-issue ignores in `gradle.properties` (not in the extension):
+
+```properties
+librarySources.ignoreIssueIds=issue-id-1,issue-id-2
 ```
 
 ## Tasks
 - `syncLibrarySources`: resolves/extracts sources and performs cleanup
 - `librarySourcesReport`: writes a report to `build/reports/library-sources/report.txt`
+
+## Configuring Coding Agents
+For agent-assisted workflows, keep an `AGENTS.md` in your repository and document how agents should consume `.library.sources`.
+
+Recommended `AGENTS.md` template:
+
+```markdown
+# AGENTS
+
+## Purpose
+This project uses `io.github.gradle-provide-dependency-sources` to mirror resolved dependency and plugin sources into `.library.sources`.
+
+## Agent Workflow
+- Run `./gradlew syncLibrarySources` before analyzing third-party code.
+- You can also run lifecycle tasks (`help`, `assemble`, `check`, `build`) which trigger sync by default.
+- Treat `.library.sources` as generated, read-only input.
+
+## Important Paths
+- Mirrored dependency/plugin sources: `.library.sources`
+- Project source under edit: `<your project source dirs>`
+- Plugin diagnostics report: `build/reports/library-sources/report.txt`
+
+## Constraints
+- Do not edit files under `.library.sources`.
+- Use `.library.sources/<group>-<artifact>-<version>` for dependency references.
+- If dependency versions change, rerun sync before citing mirrored paths.
+
+## Source Issue Policy
+- Sync fails by default when sources are missing/unmappable.
+- Ignore only specific issue IDs via `librarySources.ignoreIssueIds` in `gradle.properties`.
+```
+
+How agents should use plugin output:
+
+- Resolve dependency references against `.library.sources/<group>-<artifact>-<version>`.
+- Verify the referenced coordinate/version matches the Gradle build before citing source paths.
+- Rerun `syncLibrarySources` after dependency or plugin version changes.
+
+For CI or automation that depends on mirrored third-party sources, run `./gradlew syncLibrarySources` before agent analysis steps.
 
 ## Ignoring Individual Failures
 When `syncLibrarySources` fails, each issue is reported with a readable ID:
