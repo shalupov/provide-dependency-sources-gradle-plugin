@@ -62,6 +62,30 @@ plugins {
 
 For local consumption, use a GitHub token with `read:packages` scope.
 
+## Token Setup and Storage (Safe Defaults)
+GitHub Packages for Gradle/Maven requires a personal access token **(classic)** for local authentication.
+
+Use least privilege and short lifetime when creating tokens:
+
+- `read:packages`: required to consume published plugin artifacts.
+- `write:packages`: only needed if you publish from a local machine.
+- Avoid broader scopes unless strictly required.
+- Set an expiration date and rotate tokens regularly.
+
+Storage guidance for this project:
+
+- Local development: store credentials in `~/.gradle/gradle.properties` (user home), not in repository files.
+- GitHub Actions publish workflow: use the built-in `${{ secrets.GITHUB_TOKEN }}` (already configured in workflow), not a long-lived PAT.
+- External CI systems: store credentials in CI secret storage and pass via environment variables.
+- Never commit tokens to git. If a token is leaked to a public repository, GitHub may automatically revoke it.
+
+Example local `~/.gradle/gradle.properties`:
+
+```properties
+gpr.user=<your-github-username>
+gpr.key=<your-pat-classic>
+```
+
 ## Publishing
 - CI runs on every pull request and every push to `master`.
 - Publishing is manual via GitHub Actions `Publish` workflow ("Run workflow" button).
