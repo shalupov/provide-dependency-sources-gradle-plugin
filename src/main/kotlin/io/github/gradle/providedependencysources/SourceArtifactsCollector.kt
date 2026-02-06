@@ -83,7 +83,7 @@ internal fun collectFromConfiguration(
 
     runtimeArtifacts.forEach { artifact ->
         val moduleId = artifact.id.componentIdentifier as? ModuleComponentIdentifier ?: return@forEach
-        if (artifact.file.extension == "jar") {
+        if (artifact.file.extension == "jar" && moduleId.shouldCollectSources()) {
             expectedModuleIds.putIfAbsent(moduleId, moduleId.coordinate())
         }
     }
@@ -111,7 +111,7 @@ internal fun collectFromConfiguration(
 
     val sourceModuleIds = mutableSetOf<ModuleComponentIdentifier>()
     sourceArtifacts.forEach { artifactResult ->
-        val moduleId = artifactResult.id.componentIdentifier as ModuleComponentIdentifier
+        val moduleId = artifactResult.id.componentIdentifier as? ModuleComponentIdentifier ?: return@forEach
 
         if (artifactResult.file.extension != "jar") {
             issues += CollectionIssue(
@@ -148,6 +148,14 @@ internal fun collectFromConfiguration(
 }
 
 private fun ModuleComponentIdentifier.coordinate(): String = "$group:$module:$version"
+
+private fun ModuleComponentIdentifier.shouldCollectSources(): Boolean {
+    // Guava depends on an intentionally empty placeholder module that has no published sources.
+    // Treating it like a regular module produces unavoidable false-positive failures.
+    return !(group == "com.google.guava" &&
+        module == "listenablefuture" &&
+        version == "9999.0-empty-to-avoid-conflict-with-guava")
+}
 
 internal fun mapArtifactsByJarPath(artifacts: List<SourceArtifact>): Map<String, String> {
     return artifacts

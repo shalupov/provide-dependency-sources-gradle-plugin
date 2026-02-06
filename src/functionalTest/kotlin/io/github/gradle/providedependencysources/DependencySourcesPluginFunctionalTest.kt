@@ -89,6 +89,30 @@ class DependencySourcesPluginFunctionalTest {
     }
 
     @Test
+    fun `ignores guava empty listenablefuture placeholder without requiring manual issue suppression`() {
+        val repoDir = tempDir.resolve("repo")
+        val projectDir = tempDir.resolve("project")
+
+        val repo = TestMavenRepo(repoDir)
+        repo.publishModule(
+            group = "com.google.guava",
+            artifact = "listenablefuture",
+            version = "9999.0-empty-to-avoid-conflict-with-guava",
+            withSources = false,
+        )
+
+        writeSettings(projectDir)
+        writeBuild(projectDir, repoDir, "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava")
+
+        val result = runner(projectDir, "help").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":syncLibrarySources")?.outcome)
+        assertFalse(
+            result.output.contains("Dependency source collection reported non-ignored issues"),
+            "Expected the known placeholder module to be ignored",
+        )
+    }
+
+    @Test
     fun `can ignore individual failure via gradle properties`() {
         val repoDir = tempDir.resolve("repo")
         val projectDir = tempDir.resolve("project")
@@ -239,6 +263,65 @@ class DependencySourcesPluginFunctionalTest {
         val dirs = projectDir.resolve(".library.sources").listDirectoryEntries()
         val matching = dirs.filter { it.fileName.toString() == "org.apache.ant-ant-1.10.15" }
         assertEquals(1, matching.size)
+    }
+
+    @Test
+    fun `handles project component identifiers when collecting project dependencies`() {
+        val repoDir = tempDir.resolve("repo")
+        val projectDir = tempDir.resolve("project")
+
+        val repo = TestMavenRepo(repoDir)
+        repo.publishModule("org.apache.ant", "ant", "1.10.15", withSources = true)
+
+        Files.createDirectories(projectDir)
+        Files.writeString(
+            projectDir.resolve("settings.gradle.kts"),
+            """
+            plugins {
+                id("$SETTINGS_PLUGIN_ID_VALUE")
+            }
+
+            rootProject.name = "test-project"
+            include(":bot")
+            """.trimIndent(),
+        )
+
+        Files.writeString(
+            projectDir.resolve("build.gradle.kts"),
+            """
+            plugins {
+                id("java")
+            }
+
+            allprojects {
+                repositories {
+                    maven(url = uri("${repoDir.toUri()}"))
+                }
+            }
+
+            dependencies {
+                implementation("org.apache.ant:ant:1.10.15")
+            }
+            """.trimIndent(),
+        )
+
+        Files.createDirectories(projectDir.resolve("bot"))
+        Files.writeString(
+            projectDir.resolve("bot/build.gradle.kts"),
+            """
+            plugins {
+                id("java")
+            }
+
+            dependencies {
+                add("implementation", rootProject)
+            }
+            """.trimIndent(),
+        )
+
+        val result = runner(projectDir, ":bot:help").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":syncLibrarySources")?.outcome)
+        assertTrue(projectDir.resolve(".library.sources/org.apache.ant-ant-1.10.15").exists())
     }
 
     private fun writeSettings(projectDir: Path) {
