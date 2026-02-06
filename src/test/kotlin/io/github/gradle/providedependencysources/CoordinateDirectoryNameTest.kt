@@ -25,4 +25,15 @@ class CoordinateDirectoryNameTest {
 
         assertEquals("org.example-library_core-1.0_meta", name)
     }
+
+    @Test
+    fun `replaces non-ASCII characters with underscore`() {
+        val name = CoordinateDirectoryName.fromCoordinate(
+            group = "org.example",
+            name = "lib\u00e9rary",
+            version = "1.0",
+        )
+
+        assertEquals("org.example-lib_rary-1.0", name)
+    }
 }
