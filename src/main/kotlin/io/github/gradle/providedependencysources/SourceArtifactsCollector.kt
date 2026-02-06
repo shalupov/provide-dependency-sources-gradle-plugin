@@ -161,12 +161,6 @@ internal fun mapArtifactsByCoordinate(artifacts: List<SourceArtifact>): Map<Stri
         .associate { artifact -> artifact.coordinate to artifact.directoryName }
 }
 
-internal fun mapIssues(issues: List<CollectionIssue>): List<String> {
-    return issues
-        .sortedWith(compareBy({ it.scope }, { it.kind.name }, { it.message }))
-        .map { issue -> "${issue.kind}:${issue.scope}:${issue.message}" }
-}
-
 internal fun mapJarFiles(artifacts: List<SourceArtifact>): List<File> {
     return artifacts
         .sortedBy { it.coordinate }

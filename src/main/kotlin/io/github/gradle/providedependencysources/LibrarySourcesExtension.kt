@@ -9,7 +9,7 @@ import javax.inject.Inject
 abstract class LibrarySourcesExtension @Inject constructor(objects: ObjectFactory) {
     val enabled: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
     val outputDir: DirectoryProperty = objects.directoryProperty()
-    val strictMode: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+    val ignoredIssueIds: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
     val includeProjectDependencies: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
     val includeProjectPlugins: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
     val includeSettingsPlugins: Property<Boolean> = objects.property(Boolean::class.java).convention(true)

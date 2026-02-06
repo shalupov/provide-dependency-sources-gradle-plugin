@@ -25,6 +25,11 @@ class DependencySourcesPlugin : Plugin<Project> {
 
         val extension = rootProject.extensions.create(EXTENSION_NAME, LibrarySourcesExtension::class.java)
         extension.outputDir.convention(rootProject.layout.projectDirectory.dir(".library.sources"))
+        extension.ignoredIssueIds.convention(
+            rootProject.providers.gradleProperty(IGNORE_ISSUE_IDS_PROPERTY)
+                .map(::parseIgnoredIssueIds)
+                .orElse(emptySet()),
+        )
         return extension
     }
 
@@ -93,13 +98,13 @@ class DependencySourcesPlugin : Plugin<Project> {
             task.description = "Resolves and extracts dependency/plugin sources into .library.sources"
 
             task.pluginEnabled.convention(extension.enabled)
-            task.strictMode.convention(extension.strictMode)
+            task.ignoredIssueIds.convention(extension.ignoredIssueIds)
             task.outputDir.convention(extension.outputDir)
 
             task.sourceJars.from(artifactsProvider.map(::mapJarFiles))
             task.jarPathToDirectoryName.convention(artifactsProvider.map(::mapArtifactsByJarPath))
             task.coordinateToDirectoryName.convention(artifactsProvider.map(::mapArtifactsByCoordinate))
-            task.issues.convention(issuesProvider.map(::mapIssues))
+            task.issueIdToDescription.convention(issuesProvider.map(::mapIssueIdToDescription))
         }
     }
 
@@ -114,7 +119,7 @@ class DependencySourcesPlugin : Plugin<Project> {
             task.description = "Writes a report about resolved dependency/plugin source artifacts"
             task.pluginEnabled.convention(extension.enabled)
             task.coordinateToDirectoryName.convention(artifactsProvider.map(::mapArtifactsByCoordinate))
-            task.issues.convention(issuesProvider.map(::mapIssues))
+            task.issueIdToDescription.convention(issuesProvider.map(::mapIssueIdToDescription))
             task.reportFile.convention(rootProject.layout.buildDirectory.file("reports/library-sources/report.txt"))
         }
     }

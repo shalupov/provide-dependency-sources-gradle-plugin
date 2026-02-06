@@ -6,9 +6,9 @@ import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
@@ -28,7 +28,7 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
     abstract val pluginEnabled: Property<Boolean>
 
     @get:Input
-    abstract val strictMode: Property<Boolean>
+    abstract val ignoredIssueIds: SetProperty<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
@@ -41,7 +41,7 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
     abstract val coordinateToDirectoryName: MapProperty<String, String>
 
     @get:Input
-    abstract val issues: ListProperty<String>
+    abstract val issueIdToDescription: MapProperty<String, String>
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -94,24 +94,38 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
     }
 
     private fun failIfNeeded() {
-        val issueLines = issues.get()
-        if (issueLines.isEmpty()) {
+        val issueMap = issueIdToDescription.get()
+        if (issueMap.isEmpty()) {
             return
         }
 
-        if (strictMode.get()) {
-            throw GradleException(
-                buildString {
-                    appendLine("Strict mode is enabled and source collection reported issues:")
-                    issueLines.forEach { appendLine(" - $it") }
-                },
-            )
+        val evaluation = evaluateIgnoredIssues(issueMap, ignoredIssueIds.get())
+        if (evaluation.remaining.isEmpty()) {
+            logger.lifecycle("All source collection issues were ignored via $IGNORE_ISSUE_IDS_PROPERTY")
+            if (evaluation.unknownIgnoredIds.isNotEmpty()) {
+                logger.lifecycle(
+                    "Configured ignored issue IDs were not present: ${evaluation.unknownIgnoredIds.joinToString(", ")}",
+                )
+            }
+            return
         }
 
-        logger.lifecycle(
+        val suggestedIgnoreValue = evaluation.remaining.keys.joinToString(",")
+        throw GradleException(
             buildString {
-                appendLine("Lenient mode: source collection reported issues")
-                issueLines.forEach { appendLine(" - $it") }
+                appendLine("Dependency source collection reported non-ignored issues.")
+                appendLine("To ignore individual issues, set this in gradle.properties:")
+                appendLine("$IGNORE_ISSUE_IDS_PROPERTY=$suggestedIgnoreValue")
+                appendLine("Unignored issues:")
+                evaluation.remaining.forEach { (issueId, issueDescription) ->
+                    appendLine(" - [$issueId] $issueDescription")
+                }
+                if (evaluation.unknownIgnoredIds.isNotEmpty()) {
+                    appendLine("Configured ignored issue IDs not found in this build:")
+                    evaluation.unknownIgnoredIds.forEach { issueId ->
+                        appendLine(" - $issueId")
+                    }
+                }
             },
         )
     }

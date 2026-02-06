@@ -22,14 +22,16 @@ The plugin fails fast unless:
 5. Extract each resolved `*-sources.jar` into `${outputDir}/${group}-${artifact}-${version}`.
 6. Remove directories not present in the current resolved set (full mirror cleanup).
 
-## Strictness
-- Default is strict mode (`strictMode=true`).
-- Any missing source artifact or unmappable source artifact fails the sync task.
-- Lenient mode can be explicitly enabled.
+## Failure Handling
+- Any missing source artifact or unmappable source artifact fails the sync task by default.
+- Each issue gets a stable readable issue ID (`<kind>-<artifact>-<version>-<scope>` style, slugged).
+- Users can ignore individual issues through `gradle.properties`:
+  - `librarySources.ignoreIssueIds=<issue-id-1>,<issue-id-2>`
+- Error messages include exact issue IDs and a ready-to-copy property value.
 
 ## Incrementality
 `syncLibrarySources` is cacheable and incremental:
-- Inputs: resolved source jars, coordinate/directory maps, issue list, strict flag.
+- Inputs: resolved source jars, coordinate/directory maps, issue-id map, ignored issue IDs.
 - Output: `.library.sources`.
 - Incremental handling extracts only added/changed jars and removes deleted ones.
 - Final cleanup pass removes obsolete directories.
@@ -43,7 +45,8 @@ Directory name is deterministic and derived from coordinates:
 - Unit tests for naming and mapping stability.
 - Functional tests (Gradle TestKit) for:
   - extraction
-  - strict/lenient behavior
+  - default failure behavior
+  - per-issue ignore via `gradle.properties`
   - cleanup after version changes
   - settings/project buildscript classpath sources
   - up-to-date behavior
@@ -51,7 +54,7 @@ Directory name is deterministic and derived from coordinates:
 
 ## Known Scope Limits
 - Settings/plugin DSL resolution is represented via settings/buildscript classpath collection.
-- Non-module source artifacts are treated as errors in strict mode.
+- Non-module source artifacts are treated as errors unless explicitly ignored by issue ID.
 
 ## References
 - https://docs.gradle.org/9.3.1/userguide/artifact_views.html

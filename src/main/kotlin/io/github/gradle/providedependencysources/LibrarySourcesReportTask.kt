@@ -2,7 +2,6 @@ package io.github.gradle.providedependencysources
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
@@ -17,7 +16,7 @@ abstract class LibrarySourcesReportTask : DefaultTask() {
     abstract val coordinateToDirectoryName: MapProperty<String, String>
 
     @get:Input
-    abstract val issues: ListProperty<String>
+    abstract val issueIdToDescription: MapProperty<String, String>
 
     @get:OutputFile
     abstract val reportFile: RegularFileProperty
@@ -33,11 +32,12 @@ abstract class LibrarySourcesReportTask : DefaultTask() {
         }
 
         val coordinates = coordinateToDirectoryName.get()
+        val issues = issueIdToDescription.get()
         report.writeText(
             buildString {
                 appendLine("library-sources-report")
                 appendLine("artifacts=${coordinates.size}")
-                appendLine("issues=${issues.get().size}")
+                appendLine("issues=${issues.size}")
                 appendLine()
                 appendLine("[artifacts]")
                 coordinates.toSortedMap().forEach { (coordinate, directory) ->
@@ -45,8 +45,8 @@ abstract class LibrarySourcesReportTask : DefaultTask() {
                 }
                 appendLine()
                 appendLine("[issues]")
-                issues.get().forEach { issue ->
-                    appendLine(issue)
+                issues.toSortedMap().forEach { (issueId, issueDescription) ->
+                    appendLine("[$issueId] $issueDescription")
                 }
             },
         )

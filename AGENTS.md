@@ -4,7 +4,7 @@
 This repository contains a Kotlin-based Gradle plugin suite that mirrors dependency/plugin sources into `.library.sources`.
 
 ## Engineering Rules
-- Keep strict mode as the default behavior.
+- Keep default failure behavior with per-issue ignore IDs via `librarySources.ignoreIssueIds`.
 - Preserve full mirror cleanup semantics.
 - Maintain deterministic directory naming (`group-artifact-version`).
 - Do not introduce network-dependent tests.
@@ -22,7 +22,7 @@ Any change to source collection or sync behavior must include:
 Run:
 
 ```bash
-gradle test functionalTest
+./gradlew test functionalTest
 ```
 
 ## Important Paths

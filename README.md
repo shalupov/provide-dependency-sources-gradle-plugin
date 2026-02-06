@@ -7,7 +7,7 @@ Gradle plugins that mirror resolved library/plugin source code into `.library.so
 - Includes project and settings buildscript classpath sources
 - Full mirror cleanup of obsolete directories
 - Incremental, cacheable sync task
-- Strict mode enabled by default
+- Fails on source issues unless each issue ID is explicitly ignored
 - Warning-as-error policy for Kotlin sources and Gradle Kotlin DSL scripts
 
 ## Requirements
@@ -41,7 +41,6 @@ Example output path for `org.apache.ant:ant:1.10.15`:
 ```kotlin
 librarySources {
     enabled.set(true)
-    strictMode.set(true) // default
     outputDir.set(layout.projectDirectory.dir(".library.sources"))
     includeProjectDependencies.set(true)
     includeProjectPlugins.set(true)
@@ -54,20 +53,30 @@ librarySources {
 - `syncLibrarySources`: resolves/extracts sources and performs cleanup
 - `librarySourcesReport`: writes a report to `build/reports/library-sources/report.txt`
 
-## Lenient Mode
-If required, allow missing sources:
+## Ignoring Individual Failures
+When `syncLibrarySources` fails, each issue is reported with a readable ID:
 
-```kotlin
-librarySources {
-    strictMode.set(false)
-}
+```text
+- [missing-sources-missing-sources-1-0-0-project-runtimeclasspath] MISSING_SOURCES:project::runtimeClasspath:No sources artifact found for com.example:missing-sources:1.0.0
+```
+
+To ignore exactly that issue, add its ID to `gradle.properties`:
+
+```properties
+librarySources.ignoreIssueIds=missing-sources-missing-sources-1-0-0-project-runtimeclasspath
+```
+
+Multiple IDs are comma-separated:
+
+```properties
+librarySources.ignoreIssueIds=missing-sources-missing-sources-1-0-0-project-runtimeclasspath,unmappable-artifact-unknown-artifact-buildscript-a-classpath
 ```
 
 ## Development
 Run checks:
 
 ```bash
-gradle check
+./gradlew check
 ```
 
 Functional tests use Gradle TestKit and local Maven fixtures only.

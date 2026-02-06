@@ -14,6 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val SETTINGS_PLUGIN_ID_VALUE = "io.github.gradle-provide-dependency-sources.settings"
+private const val IGNORE_ISSUES_PROPERTY_VALUE = "librarySources.ignoreIssueIds"
 
 class DependencySourcesPluginFunctionalTest {
     @TempDir
@@ -71,7 +72,7 @@ class DependencySourcesPluginFunctionalTest {
     }
 
     @Test
-    fun `strict mode default fails when sources are missing`() {
+    fun `fails by default when sources are missing and reports ignore instructions`() {
         val repoDir = tempDir.resolve("repo")
         val projectDir = tempDir.resolve("project")
 
@@ -82,11 +83,13 @@ class DependencySourcesPluginFunctionalTest {
         writeBuild(projectDir, repoDir, "com.example:missing-sources:1.0.0")
 
         val result = runner(projectDir, "help").buildAndFail()
-        assertTrue(result.output.contains("Strict mode is enabled"))
+        assertTrue(result.output.contains("Dependency source collection reported non-ignored issues"))
+        assertTrue(result.output.contains(IGNORE_ISSUES_PROPERTY_VALUE))
+        assertTrue(result.output.contains("missing-sources-missing-sources-1-0-0"))
     }
 
     @Test
-    fun `lenient mode can be enabled explicitly`() {
+    fun `can ignore individual failure via gradle properties`() {
         val repoDir = tempDir.resolve("repo")
         val projectDir = tempDir.resolve("project")
 
@@ -94,12 +97,16 @@ class DependencySourcesPluginFunctionalTest {
         repo.publishModule("com.example", "missing-sources", "1.0.0", withSources = false)
 
         writeSettings(projectDir)
-        writeBuild(
-            projectDir,
-            repoDir,
-            dependencyNotation = "com.example:missing-sources:1.0.0",
-            strictModeOverride = false,
-        )
+        writeBuild(projectDir, repoDir, dependencyNotation = "com.example:missing-sources:1.0.0")
+
+        val failed = runner(projectDir, "help").buildAndFail()
+        val issueIds = allIssueIds(failed.output)
+        assertTrue(issueIds.isNotEmpty())
+
+        writeIgnoredIssueIds(projectDir, setOf(issueIds.first()))
+        runner(projectDir, "help").buildAndFail()
+
+        writeIgnoredIssueIds(projectDir, issueIds.toSet())
 
         val result = runner(projectDir, "help").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":syncLibrarySources")?.outcome)
@@ -251,18 +258,7 @@ class DependencySourcesPluginFunctionalTest {
         projectDir: Path,
         repoDir: Path,
         dependencyNotation: String,
-        strictModeOverride: Boolean? = null,
     ) {
-        val strictConfig = if (strictModeOverride == null) {
-            ""
-        } else {
-            """
-            librarySources {
-                strictMode.set($strictModeOverride)
-            }
-            """.trimIndent()
-        }
-
         val buildContent =
             """
             plugins {
@@ -276,11 +272,19 @@ class DependencySourcesPluginFunctionalTest {
             dependencies {
                 implementation("$dependencyNotation")
             }
-
-            $strictConfig
             """.trimIndent()
 
         Files.writeString(projectDir.resolve("build.gradle.kts"), buildContent)
+    }
+
+    private fun writeIgnoredIssueIds(projectDir: Path, issueIds: Set<String>) {
+        val content = "$IGNORE_ISSUES_PROPERTY_VALUE=${issueIds.sorted().joinToString(",")}\n"
+        Files.writeString(projectDir.resolve("gradle.properties"), content)
+    }
+
+    private fun allIssueIds(output: String): List<String> {
+        val regex = Regex("""\s-\s\[([a-z0-9-]+)]""")
+        return regex.findAll(output).map { match -> match.groupValues[1] }.toList()
     }
 
     private fun runner(projectDir: Path, vararg arguments: String): GradleRunner {

@@ -3,6 +3,7 @@ package io.github.gradle.providedependencysources
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import java.io.File
+import kotlin.test.assertTrue
 
 class SourceArtifactsMappingTest {
     @Test
@@ -38,18 +39,30 @@ class SourceArtifactsMappingTest {
     }
 
     @Test
-    fun `maps issues into stable strings`() {
+    fun `maps issues into stable ids and descriptions`() {
         val issues = listOf(
             CollectionIssue(IssueKind.MISSING_SOURCES, "scopeB", "messageB"),
             CollectionIssue(IssueKind.UNMAPPABLE_ARTIFACT, "scopeA", "messageA"),
         )
 
-        assertEquals(
-            listOf(
-                "UNMAPPABLE_ARTIFACT:scopeA:messageA",
-                "MISSING_SOURCES:scopeB:messageB",
-            ),
-            mapIssues(issues),
+        val mapped = mapIssueIdToDescription(issues)
+        assertEquals(2, mapped.size)
+        assertTrue(mapped.values.contains("UNMAPPABLE_ARTIFACT:scopeA:messageA"))
+        assertTrue(mapped.values.contains("MISSING_SOURCES:scopeB:messageB"))
+    }
+
+    @Test
+    fun `parses and evaluates ignored issue ids`() {
+        val issues = listOf(
+            CollectionIssue(IssueKind.MISSING_SOURCES, "scopeB", "messageB"),
+            CollectionIssue(IssueKind.UNMAPPABLE_ARTIFACT, "scopeA", "messageA"),
         )
+        val issueMap = mapIssueIdToDescription(issues)
+        val firstId = issueMap.keys.first()
+        val parsedIgnored = parseIgnoredIssueIds("  $firstId , unknown-id ; ")
+        val evaluation = evaluateIgnoredIssues(issueMap, parsedIgnored)
+
+        assertEquals(1, evaluation.remaining.size)
+        assertTrue(evaluation.unknownIgnoredIds.contains("unknown-id"))
     }
 }
