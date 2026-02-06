@@ -12,7 +12,9 @@ Provide a Gradle plugin that keeps a local mirror of dependency and plugin sourc
 The plugin fails fast unless:
 - Gradle `>= 9.3.1`
 - Java `>= 25`
-- Kotlin `>= 2.3.10`
+
+## Build Constraints
+- Kotlin `>= 2.3.10` (enforced at build time via `kotlin("jvm")` plugin version and `allWarningsAsErrors`)
 
 ## Main Flow
 1. Collect external module artifacts from resolvable project configurations.

@@ -16,7 +16,7 @@ Gradle plugins that mirror resolved library/plugin source code into `.library.so
 ## Requirements
 - Gradle `9.3.1+`
 - Java `25+`
-- Kotlin `2.3.10+`
+- Kotlin `2.3.10+` (build-time only, for plugin development)
 
 ## Apply
 
