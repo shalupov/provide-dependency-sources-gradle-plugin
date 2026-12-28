@@ -60,7 +60,14 @@ plugins {
 }
 ```
 
-For local consumption, use a GitHub token with `read:packages` scope.
+The public repository still requires authentication for GitHub Packages. Use a token with `read:packages` scope.
+With GitHub CLI, grant that scope once using `gh auth refresh -h github.com -s read:packages`.
+Then run this in the consuming project to supply credentials for a single build:
+
+```bash
+GITHUB_USERNAME="$(gh auth status --active --hostname github.com --json hosts --jq '.hosts["github.com"][0].login')" \
+GITHUB_TOKEN="$(gh auth token --hostname github.com)" ./gradlew syncLibrarySources
+```
 
 ## Token Setup and Storage (Safe Defaults)
 GitHub Packages for Gradle/Maven requires a personal access token **(classic)** for local authentication.
@@ -90,6 +97,11 @@ gpr.key=<your-pat-classic>
 - CI runs on every pull request and every push to `master`.
 - Publishing is manual via GitHub Actions `Publish` workflow ("Run workflow" button).
 - Published versions are auto-incremented from existing `v1.0.N` tags/releases.
+
+## Source collection and updates
+Only enabled scopes are resolved for sync and report tasks. Set `enabled=false` to skip collection entirely.
+If a source JAR changes in place, sync refreshes its directory. Changes to the coordinate map trigger a full sync.
+Conflicting coordinates that would share a directory fail before extraction to prevent silent overwrites.
 
 ## Default Behavior
 Running lifecycle tasks like `help`, `assemble`, `check`, or `build` triggers `syncLibrarySources`.

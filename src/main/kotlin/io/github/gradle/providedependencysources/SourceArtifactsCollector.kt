@@ -10,9 +10,11 @@ import java.io.File
 
 internal class SourceArtifactsCollector(
     private val rootProject: Project,
-    private val settingsCollectionResult: CollectionResult?,
+    private val settingsConfigurations: List<Configuration>,
 ) {
     fun collect(extension: LibrarySourcesExtension): CollectionResult {
+        if (!extension.enabled.get()) return CollectionResult(emptyList(), emptyList())
+
         val artifactsByCoordinate = linkedMapOf<String, SourceArtifact>()
         val issues = mutableListOf<CollectionIssue>()
 
@@ -42,8 +44,12 @@ internal class SourceArtifactsCollector(
             }
         }
 
-        if (extension.includeSettingsPlugins.get() && settingsCollectionResult != null) {
-            mergeArtifacts(settingsCollectionResult, artifactsByCoordinate, issues)
+        if (extension.includeSettingsPlugins.get()) {
+            settingsConfigurations.forEach { configuration ->
+                val scope = "settings:buildscript:${configuration.name}"
+                val result = collectFromConfiguration(configuration, rootProject.objects, scope)
+                mergeArtifacts(result, artifactsByCoordinate, issues)
+            }
         }
 
         return CollectionResult(
@@ -164,9 +170,14 @@ internal fun mapArtifactsByJarPath(artifacts: List<SourceArtifact>): Map<String,
 }
 
 internal fun mapArtifactsByCoordinate(artifacts: List<SourceArtifact>): Map<String, String> {
-    return artifacts
-        .sortedBy { it.coordinate }
-        .associate { artifact -> artifact.coordinate to artifact.directoryName }
+    val directories = mutableMapOf<String, String>()
+    return artifacts.sortedBy { it.coordinate }.associate { artifact ->
+        val previous = directories.putIfAbsent(artifact.directoryName, artifact.coordinate)
+        require(previous == null || previous == artifact.coordinate) {
+            "Source directory collision: $previous and ${artifact.coordinate} both map to ${artifact.directoryName}"
+        }
+        artifact.coordinate to artifact.directoryName
+    }
 }
 
 internal fun mapJarFiles(artifacts: List<SourceArtifact>): List<File> {

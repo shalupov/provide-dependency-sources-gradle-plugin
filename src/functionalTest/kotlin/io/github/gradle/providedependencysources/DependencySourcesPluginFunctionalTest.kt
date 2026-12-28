@@ -168,7 +168,12 @@ class DependencySourcesPluginFunctionalTest {
         Files.writeString(projectDir.resolve("build.gradle.kts"), "")
 
         runner(projectDir, "help").build()
-        assertTrue(projectDir.resolve(".library.sources/com.example-settings-plugin-lib-1.0.0").exists())
+        val extracted = projectDir.resolve(".library.sources/com.example-settings-plugin-lib-1.0.0")
+        assertTrue(extracted.exists())
+
+        Files.writeString(projectDir.resolve("build.gradle.kts"), "librarySources { includeSettingsPlugins.set(false) }")
+        runner(projectDir, "help").build()
+        assertFalse(extracted.exists())
     }
 
     @Test
@@ -213,8 +218,9 @@ class DependencySourcesPluginFunctionalTest {
         writeSettings(projectDir)
         writeBuild(projectDir, repoDir, "org.apache.ant:ant:1.10.15")
 
-        runner(projectDir, "help").build()
-        val secondResult = runner(projectDir, "help").build()
+        runner(projectDir, "help", "--configuration-cache", "--configuration-cache-problems=fail").build()
+        val secondResult = runner(projectDir, "help", "--configuration-cache", "--configuration-cache-problems=fail").build()
+        assertTrue(secondResult.output.contains("Configuration cache entry reused"))
 
         assertEquals(TaskOutcome.UP_TO_DATE, secondResult.task(":syncLibrarySources")?.outcome)
     }
@@ -322,6 +328,68 @@ class DependencySourcesPluginFunctionalTest {
         val result = runner(projectDir, ":bot:help").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":syncLibrarySources")?.outcome)
         assertTrue(projectDir.resolve(".library.sources/org.apache.ant-ant-1.10.15").exists())
+    }
+
+    @Test
+    fun `disabled plugin does not resolve dependencies even for explicit tasks`() {
+        val projectDir = tempDir.resolve("project")
+        writeSettings(projectDir)
+        Files.writeString(
+            projectDir.resolve("build.gradle.kts"),
+            """
+            plugins { id("java") }
+            librarySources { enabled.set(false) }
+            dependencies { implementation("com.example:excluded:1") }
+            configurations.compileClasspath.get().incoming.beforeResolve { error("Disabled plugin resolved dependencies") }
+            """.trimIndent(),
+        )
+        runner(projectDir, "syncLibrarySources", "librarySourcesReport").build()
+        assertTrue(Files.readString(projectDir.resolve("build/reports/library-sources/report.txt")).contains("disabled"))
+    }
+
+    @Test
+    fun `changing a source jar leaves other extracted sources untouched`() {
+        val repoDir = tempDir.resolve("repo")
+        val projectDir = tempDir.resolve("project")
+        val repo = TestMavenRepo(repoDir)
+        repo.publishModule("example", "stable", "1", withSources = true)
+        repo.publishModule("example", "mutable", "1", withSources = true)
+        writeSettings(projectDir)
+        writeBuild(projectDir, repoDir, "example:stable:1")
+        Files.writeString(
+            projectDir.resolve("build.gradle.kts"),
+            "\ndependencies { implementation(\"example:mutable:1\") }",
+            java.nio.file.StandardOpenOption.APPEND,
+        )
+        runner(projectDir, "syncLibrarySources").build()
+        val mirror = projectDir.resolve(".library.sources")
+        val stable = mirror.resolve("example-stable-1/stable/Marker.java")
+        val time = java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000)
+        Files.setLastModifiedTime(stable, time)
+        repo.publishModule("example", "mutable", "1", withSources = true, sourceEntries = mapOf("Changed.java" to "class Changed {}"))
+        runner(projectDir, "syncLibrarySources").build()
+        assertTrue(mirror.resolve("example-mutable-1/Changed.java").exists())
+        assertFalse(mirror.resolve("example-mutable-1/mutable/Marker.java").exists())
+        assertEquals(time, Files.getLastModifiedTime(stable))
+    }
+
+    @Test
+    fun `rejects conflicting coordinates before extraction`() {
+        val repoDir = tempDir.resolve("repo")
+        val projectDir = tempDir.resolve("project")
+        val repo = TestMavenRepo(repoDir)
+        repo.publishModule("org.example", "foo-bar", "1", withSources = true)
+        repo.publishModule("org.example-foo", "bar", "1", withSources = true)
+        writeSettings(projectDir)
+        writeBuild(projectDir, repoDir, "org.example:foo-bar:1")
+        Files.writeString(
+            projectDir.resolve("build.gradle.kts"),
+            "\ndependencies { implementation(\"org.example-foo:bar:1\") }",
+            java.nio.file.StandardOpenOption.APPEND,
+        )
+        val failure = runner(projectDir, "syncLibrarySources").buildAndFail()
+        assertTrue(failure.output.contains("Source directory collision"))
+        assertFalse(projectDir.resolve(".library.sources/org.example-foo-bar-1").exists())
     }
 
     private fun writeSettings(projectDir: Path) {

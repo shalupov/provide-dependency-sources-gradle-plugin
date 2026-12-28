@@ -7,6 +7,16 @@ import kotlin.test.assertTrue
 
 class SourceArtifactsMappingTest {
     @Test
+    fun `distinct coordinates cannot silently overwrite one mirror directory`() {
+        val artifacts = listOf(
+            SourceArtifact("org.example:foo-bar:1", "org.example-foo-bar-1", File("one.jar")),
+            SourceArtifact("org.example-foo:bar:1", "org.example-foo-bar-1", File("two.jar")),
+        )
+        val failure = kotlin.test.assertFailsWith<IllegalArgumentException> { mapArtifactsByCoordinate(artifacts) }
+        artifacts.forEach { assertTrue(failure.message.orEmpty().contains(it.coordinate)) }
+    }
+
+    @Test
     fun `maps artifacts to deterministic structures`() {
         val artifacts = listOf(
             SourceArtifact(

@@ -74,6 +74,8 @@ tasks.withType<Test>().configureEach {
 }
 
 val functionalTest = tasks.register<Test>("functionalTest") {
+    // Gradle TestKit loads native-platform in the test worker on Java 25.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     description = "Runs functional tests using Gradle TestKit"
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     testClassesDirs = functionalTestSourceSet.output.classesDirs

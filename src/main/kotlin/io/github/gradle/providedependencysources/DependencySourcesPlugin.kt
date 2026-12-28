@@ -44,28 +44,12 @@ class DependencySourcesPlugin : Plugin<Project> {
                 (value as? List<*>)?.filterIsInstance<Configuration>().orEmpty()
             }
 
-        val settingsCollectionResult = settingsConfigurations.takeIf { it.isNotEmpty() }?.let { configurations ->
-            val artifactsByCoordinate = linkedMapOf<String, SourceArtifact>()
-            val issues = mutableListOf<CollectionIssue>()
-            configurations.forEach { configuration ->
-                val result = collectFromConfiguration(
-                    configuration = configuration,
-                    objects = rootProject.objects,
-                    scope = "settings:buildscript:${configuration.name}",
-                )
-                result.artifacts.forEach { artifact ->
-                    artifactsByCoordinate.putIfAbsent(artifact.coordinate, artifact)
-                }
-                issues += result.issues
-            }
-            CollectionResult(
-                artifacts = artifactsByCoordinate.values.sortedBy { it.directoryName },
-                issues = issues.sortedWith(compareBy({ it.scope }, { it.message })),
-            )
+        // A provider can be queried separately for every task input. Resolve each
+        // configuration once, after the build has supplied its extension options.
+        val result by lazy {
+            SourceArtifactsCollector(rootProject, settingsConfigurations).collect(extension)
         }
-
-        val collector = SourceArtifactsCollector(rootProject, settingsCollectionResult)
-        val resultProvider = rootProject.providers.provider { collector.collect(extension) }
+        val resultProvider = rootProject.providers.provider { result }
 
         val artifactsProvider = resultProvider.map(CollectionResult::artifacts)
         val issuesProvider = resultProvider.map(CollectionResult::issues)

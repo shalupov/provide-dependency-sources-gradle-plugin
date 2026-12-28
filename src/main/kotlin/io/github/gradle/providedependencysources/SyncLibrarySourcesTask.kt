@@ -17,6 +17,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.ChangeType
+import org.gradle.work.Incremental
 import org.gradle.work.InputChanges
 import java.io.File
 import javax.inject.Inject
@@ -30,6 +31,7 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
     @get:Input
     abstract val ignoredIssueIds: SetProperty<String>
 
+    @get:Incremental
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
     abstract val sourceJars: ConfigurableFileCollection
@@ -70,7 +72,7 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
         if (!inputChanges.isIncremental) {
             root.listFiles()
                 ?.filter(File::isDirectory)
-                ?.forEach(File::deleteRecursively)
+                ?.forEach { directory -> fileSystemOperations.delete { it.delete(directory) } }
             jarToDir.forEach { (jarPath, directoryName) ->
                 extractJar(File(jarPath), File(root, directoryName))
             }
@@ -86,7 +88,7 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
                 ChangeType.MODIFIED,
                 -> extractJar(change.file, destination)
 
-                ChangeType.REMOVED -> destination.deleteRecursively()
+                ChangeType.REMOVED -> fileSystemOperations.delete { it.delete(destination) }
             }
         }
 
@@ -134,11 +136,11 @@ abstract class SyncLibrarySourcesTask : DefaultTask() {
         root.listFiles()
             ?.filter(File::isDirectory)
             ?.filterNot { it.name in expectedDirectoryNames }
-            ?.forEach(File::deleteRecursively)
+            ?.forEach { directory -> fileSystemOperations.delete { it.delete(directory) } }
     }
 
     private fun extractJar(sourceJar: File, destinationDir: File) {
-        destinationDir.deleteRecursively()
+        fileSystemOperations.delete { it.delete(destinationDir) }
         destinationDir.mkdirs()
         fileSystemOperations.copy { spec ->
             spec.from(archiveOperations.zipTree(sourceJar))
